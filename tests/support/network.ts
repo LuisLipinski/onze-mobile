@@ -5,6 +5,7 @@ type Reply = {
   method: string;
   pending?: Promise<unknown>;
   error?: Error;
+  malformed?: boolean;
 };
 const replies: Reply[] = [];
 const unexpected: string[] = [];
@@ -12,6 +13,9 @@ export let fetchMock: jest.SpiedFunction<typeof fetch>;
 
 export function respond(path: string, body: unknown, status = 200, method = 'POST') {
   replies.push({ path, body, status, method });
+}
+export function malformedResponse(path: string, status = 503, method = 'GET') {
+  replies.push({ path, body: null, status, method, malformed: true });
 }
 export function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -45,7 +49,10 @@ export function resetNetwork() {
     return {
       ok: reply.status >= 200 && reply.status < 300,
       status: reply.status,
-      json: async () => body,
+      json: async () => {
+        if (reply.malformed) throw new SyntaxError('Invalid JSON');
+        return body;
+      },
     } as Response;
   });
 }

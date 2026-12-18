@@ -209,3 +209,67 @@ test('identificador ausente mostra erro sem consultar API', async () => {
   expect(await screen.findByText('Não foi possível identificar o jogo.')).toBeOnTheScreen();
   expect(fetchMock).not.toHaveBeenCalled();
 });
+test('erro no carregamento da escalação fica visível e mantém o retorno disponível', async () => {
+  respond(base, { message: 'Times indisponíveis.' }, 503, 'GET');
+  respond(`${base}/reserves`, { matchId: 'match-1', reserveAssignmentIds: [] }, 200, 'GET');
+  await renderApp(<MatchTeamsScreen />);
+  expect(await screen.findByText('Times indisponíveis.')).toBeOnTheScreen();
+  await userEvent.press(screen.getByRole('button', { name: 'Voltar' }));
+  expect(navigation.back).toHaveBeenCalled();
+});
+test.each(['generate', 'position', 'reserve'] as const)(
+  'falha em %s mantém escalação e permite nova tentativa',
+  async (action) => {
+    load(manager());
+    const path =
+      action === 'generate'
+        ? `${base}/generate`
+        : action === 'position'
+          ? `${base}/assignments/assignment-1`
+          : `${base}/reserves`;
+    respond(
+      path,
+      { message: 'Escalação alterada por outro administrador.' },
+      409,
+      action === 'generate' ? 'POST' : 'PUT',
+    );
+    await renderApp(<MatchTeamsScreen />);
+    if (action === 'generate')
+      await userEvent.press(await screen.findByRole('button', { name: 'Gerar novamente' }));
+    else {
+      await openEdit();
+      await userEvent.press(
+        screen.getByRole('button', {
+          name: action === 'position' ? 'Goleiro' : 'Mandar para reserva',
+        }),
+      );
+    }
+    expect(
+      await screen.findByText('Escalação alterada por outro administrador.'),
+    ).toBeOnTheScreen();
+    expect(screen.getAllByText('Ana Silva').length).toBeGreaterThan(0);
+  },
+);
+test.each(['SECONDARY', 'ALTERNATIVE', 'GOALKEEPER', 'MANUAL'] as const)(
+  'detalhes técnicos explicam origem %s sem inventar uma avaliação ausente',
+  async (origin) => {
+    load(
+      teams({
+        technicalDetailsVisible: true,
+        teams: [team({ assignments: [assignment({ positionOrigin: origin, overallUsed: null })] })],
+      }),
+    );
+    await renderApp(<MatchTeamsScreen />);
+    expect(
+      await screen.findByText(
+        {
+          SECONDARY: 'Posição secundária',
+          ALTERNATIVE: 'Posição alternativa',
+          GOALKEEPER: 'Goleiro definido no jogo',
+          MANUAL: 'Alterado pelo administrador',
+        }[origin],
+      ),
+    ).toBeOnTheScreen();
+    expect(screen.getByText('Overall usado: —/50 • Real')).toBeOnTheScreen();
+  },
+);

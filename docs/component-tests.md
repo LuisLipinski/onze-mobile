@@ -1,11 +1,11 @@
-# Testes de componentes — fase 2
+# Testes de componentes — fases 2 e 3
 
-Os testes em `tests/components/` renderizam componentes e dez telas reais com
+Os testes em `tests/components/` renderizam componentes, telas e adaptadores com
 Jest 29, o preset do Expo 57 e React Native Testing Library 14. O provider, os
 controles Tamagui, o `AppButton`, as regras de negócio, o armazenamento de sessão
 e o cliente HTTP do aplicativo continuam reais. Não há snapshots.
 
-Referência atual: **229 casos em 19 suítes de componentes/telas**, além dos
+Referência atual: **529 casos em 32 suítes de componentes/telas e adaptadores**, além dos
 132 testes Node existentes. Os 104 arquivos produtivos permanecem no inventário.
 
 | Escopo                               | Linhas | Ramificações |
@@ -89,9 +89,8 @@ casos de loading, cronômetro e abertura.
 A cobertura inclui todos os arquivos produtivos, não apenas os importados pela
 suíte. Exercitar todos os componentes compartilhados não implica cobrir todas as
 suas ramificações, todos os 31 arquivos de `app/` ou todas as combinações de estado.
-O HTML e o inventário identificam os trechos ainda não exercitados. As principais
-lacunas restantes incluem perfil esportivo, configuração/administração de grupo,
-rankings/estatísticas e Home. Nas quatro telas ampliadas ainda há caminhos
+O HTML e o inventário identificam os trechos ainda não exercitados. As lacunas daquela entrega incluíam perfil esportivo, configuração/administração de grupo,
+rankings/estatísticas e Home. Nas quatro telas ampliadas havia caminhos
 secundários sem teste, incluindo envio real de fotos, seleção completa da escala
 de pênaltis na tela e combinações de permissões e estados financeiros.
 
@@ -100,3 +99,24 @@ entrega de push pelo sistema operacional, teclado do aparelho nem execução
 Hermes. Os E2E Android em `onze-automation` continuam responsáveis por essa camada.
 O CI deste repositório executa unidades e componentes juntos; não há novos
 gatilhos entre repositórios nesta fase.
+
+
+## Ampliação das demais telas e isolamento de partidas
+
+A etapa seguinte acrescenta Home, grupos/administração, convites/créditos,
+configurações e fotos, perfis esportivos/técnicos, estatísticas, notificações,
+adaptadores HTTP/sessão e abertura. O inventário continua com os 104 arquivos
+produtivos. A medição consolidada de referência é 91,37% das linhas e 83,64% das
+ramificações; não representa cobertura integral de todas as combinações.
+
+O cenário de partidas simultâneas forma e inicia duas partidas do mesmo grupo com
+jogadores diferentes, retorna à primeira na mesma tela ao vivo e salva o gol com o
+ID da escalação original. Verifica o envio para o jogo correto e a navegação de
+volta para ambos. Outros casos exibem o nome do jogador ocupado, bloqueando
+formação e início com a resposta 409 da API. As ferramentas geram contas novas
+por partida e informam a quantidade criada.
+
+A automação nativa correspondente é UI-L17/UI-L18 em onze-automation. A primeira
+valida formação/início dos dois jogos e o gol persistido no primeiro. A segunda
+confere o aviso de jogador real que já está em outra partida. As regressões HTTP
+comprovam conjuntos distintos de jogadores de teste e a disponibilidade no backend.
