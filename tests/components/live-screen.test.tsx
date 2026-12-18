@@ -458,3 +458,141 @@ test('reset confirmado retorna ao agendamento', async () => {
     }),
   );
 });
+test.each([true, false])(
+  'escala de pênaltis exige dez nomes e persiste ordem; sucesso %s',
+  async (success) => {
+    load(managed({ phase: 'PENALTY_SHOOTOUT', penaltyShootout: shootout() }), {
+      matchType: 'VERSUS_EXTERNAL',
+    });
+    respond(
+      `${base}/live/penalties/lineup`,
+      success
+        ? managed({
+            phase: 'PENALTY_SHOOTOUT',
+            penaltyShootout: shootout({
+              status: 'IN_PROGRESS',
+              nextTeamNumber: 1,
+              nextRoundNumber: 1,
+            }),
+          })
+        : { message: 'Batedor duplicado.' },
+      success ? 200 : 409,
+      'PUT',
+    );
+    await renderApp(<LiveMatchScreen />);
+    await ready();
+    expect(screen.getByRole('button', { name: 'Iniciar disputa por pênaltis' })).toBeDisabled();
+    const expected = [];
+    for (const [teamNumber, name] of [
+      [1, 'Preto'],
+      [2, 'Branco'],
+    ] as const)
+      for (let order = 1; order <= 5; order++) {
+        const displayName = `${name} ${order}`;
+        await fireEvent.changeText(
+          screen.getByLabelText(`${order}º batedor de ${name}`),
+          ` ${displayName} `,
+        );
+        expected.push({ teamNumber, kickOrder: order, displayName });
+      }
+    await userEvent.press(screen.getByRole('button', { name: 'Iniciar disputa por pênaltis' }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+    expect(body()).toEqual({ takers: expected });
+    if (success) expect(await screen.findByRole('button', { name: 'Gol' })).toBeOnTheScreen();
+    else {
+      expect(await screen.findByText('Batedor duplicado.')).toBeOnTheScreen();
+      expect(screen.getByLabelText('1º batedor de Preto')).toHaveDisplayValue(' Preto 1 ');
+    }
+  },
+);
+test.each([
+  ['Registrar cartão amarelo para Preto', /antes de registrar um cartão/],
+  ['Registrar chute no gol para Preto', /antes de registrar um chute/],
+  ['Registrar falta sofrida por Preto', /Adicione jogadores aos dois times/],
+] as const)(
+  'sem escalação, %s explica pré-requisito e não envia evento',
+  async (button, message) => {
+    load(managed(), {}, teams({ teams: [] }));
+    await renderApp(<LiveMatchScreen />);
+    await ready();
+    await userEvent.press(screen.getByRole('button', { name: button }));
+    expect(screen.getByText(message)).toBeOnTheScreen();
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  },
+);
+test.each(['card', 'shot', 'foul'] as const)(
+  'erro ao registrar %s mantém contexto para tentar novamente',
+  async (kind) => {
+    load();
+    respond(
+      `${base}/live/${kind === 'card' ? 'cards' : kind === 'shot' ? 'team-statistics' : 'fouls'}`,
+      { message: 'Evento não registrado.' },
+      503,
+    );
+    await renderApp(<LiveMatchScreen />);
+    await ready();
+    await userEvent.press(
+      screen.getByRole('button', {
+        name:
+          kind === 'card'
+            ? 'Registrar cartão amarelo para Preto'
+            : kind === 'shot'
+              ? 'Registrar chute no gol para Preto'
+              : 'Registrar falta sofrida por Preto',
+      }),
+    );
+    await userEvent.press(screen.getByRole('button', { name: 'Ana Silva' }));
+    if (kind === 'foul') await userEvent.press(screen.getByRole('button', { name: 'Bruno' }));
+    await userEvent.press(
+      screen.getByRole('button', {
+        name: kind === 'card' ? 'Salvar cartão' : kind === 'shot' ? 'Salvar chute' : 'Registrar',
+      }),
+    );
+    expect(await screen.findByText('Evento não registrado.')).toBeOnTheScreen();
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+  },
+);
+test.each(['finish', 'start-next', 'stoppage'] as const)(
+  'falha na operação de tempo %s mantém período confirmado',
+  async (action) => {
+    load(
+      managed({
+        periods: [period(action === 'start-next' ? { endedAt: '2026-11-02T18:21:00Z' } : {})],
+      }),
+    );
+    respond(
+      `${base}/live/period/${action === 'stoppage' ? 'added-time' : action}`,
+      { message: 'Tempo não atualizado.' },
+      503,
+      'PUT',
+    );
+    await renderApp(<LiveMatchScreen />);
+    await ready();
+    if (action === 'stoppage') {
+      await userEvent.press(screen.getByRole('button', { name: 'Alterar acréscimos' }));
+      await userEvent.press(screen.getByRole('button', { name: 'Salvar' }));
+    } else
+      await userEvent.press(
+        screen.getByRole('button', { name: action === 'finish' ? /Encerrar 1/ : /Iniciar 2/ }),
+      );
+    expect(await screen.findByText('Tempo não atualizado.')).toBeOnTheScreen();
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+  },
+);
+test('identificador ausente impede buscar jogo ao vivo', async () => {
+  route.params = {};
+  await renderApp(<LiveMatchScreen />);
+  expect(await screen.findByText('Não foi possível identificar o jogo.')).toBeOnTheScreen();
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+test('401 ao carregar jogo ao vivo limpa sessão preservando destino', async () => {
+  respond(base, {}, 401, 'GET');
+  await renderApp(<LiveMatchScreen />);
+  await waitFor(() =>
+    expect(navigation.replace).toHaveBeenCalledWith({
+      pathname: '/',
+      params: { matchId: 'match-1', destination: 'live' },
+    }),
+  );
+  expect(await getAccessToken()).toBeNull();
+});

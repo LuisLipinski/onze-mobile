@@ -10,9 +10,19 @@ export const navigation = {
   canGoBack: jest.fn(() => true),
 };
 export const route = { pathname: '/home', params: {} as Record<string, string> };
+export const routeSurface = { element: null as ReactNode };
+export function Stack() {
+  return <>{routeSurface.element}</>;
+}
 export const useRouter = () => navigation;
 export const usePathname = () => route.pathname;
 export const useLocalSearchParams = () => route.params;
+export function Redirect({ href }: { href: unknown }) {
+  React.useEffect(() => {
+    navigation.replace(href);
+  }, [href]);
+  return null;
+}
 // One focused route is mounted by the harness; preserve effect cleanup and dependencies.
 export const useFocusEffect = (effect: React.EffectCallback) => React.useEffect(effect, [effect]);
 export function Link({
@@ -35,4 +45,6 @@ export function Link({
 export function resetNavigation() {
   route.pathname = '/home';
   route.params = {};
+  routeSurface.element = null;
+  navigation.canGoBack.mockReturnValue(true);
 }

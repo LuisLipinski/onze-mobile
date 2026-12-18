@@ -1,7 +1,7 @@
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Image,
   KeyboardAvoidingView,
@@ -67,6 +67,7 @@ export default function GroupSettingsScreen() {
   const [deleteConfirmationVisible, setDeleteConfirmationVisible] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deletionError, setDeletionError] = useState<string | null>(null);
+  const savedDetails = useRef<string | null>(null);
 
   const selectedDays = useMemo(
     () => DAYS.filter((day) => times[day.value] !== undefined),
@@ -100,6 +101,7 @@ export default function GroupSettingsScreen() {
       }
 
       setGroup(selected);
+      savedDetails.current = null;
       setCity(selected.city ?? '');
       setMascot(selected.mascot ?? '');
       setVenue(selected.venue ?? '');
@@ -195,14 +197,20 @@ export default function GroupSettingsScreen() {
         return;
       }
 
-      let updated = await updateGroupDetails(token, group.id, {
+      const details = {
         city: city.trim() || undefined,
         mascot: mascot.trim() || undefined,
         venue: venue.trim() || undefined,
         defaultPaymentAmount: parsedPaymentAmount ?? undefined,
         defaultPixKey: defaultPixKey.trim() || undefined,
         schedules,
-      });
+      };
+      const detailsKey = JSON.stringify({ groupId: group.id, ...details });
+      let updated = group;
+      if (savedDetails.current !== detailsKey) {
+        updated = await updateGroupDetails(token, group.id, details);
+        savedDetails.current = detailsKey;
+      }
 
       if (photo) {
         try {
@@ -223,6 +231,7 @@ export default function GroupSettingsScreen() {
 
       setGroup(updated);
       setPhoto(null);
+      savedDetails.current = null;
       setSavedConfirmationVisible(true);
     } catch (exception) {
       setError(getErrorMessage(exception, 'Não foi possível salvar as configurações.'));

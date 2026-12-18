@@ -85,8 +85,8 @@ export default function DevTestDataScreen() {
     void runAction(`generate-${count}`, async (token, matchId) => {
       const result = await generateDevTestPlayers(token, matchId, count);
       return result.created > 0
-        ? `${result.created} jogador(es) criado(s). O grupo agora possui ${result.totalTestPlayers} jogadores de teste.`
-        : `Os ${count} jogadores já existiam e foram reaproveitados.`;
+        ? `${result.created} jogador(es) novo(s) criado(s). Este jogo possui ${result.totalTestPlayers} jogadores de teste.`
+        : 'Nenhum jogador novo foi criado. Tente gerar novamente.';
     });
   }
 
@@ -167,7 +167,7 @@ export default function DevTestDataScreen() {
               <Text color="$onzeInk" fontSize={17} fontWeight="900">Estado atual</Text>
               <XStack gap="$2">
                 <YStack backgroundColor="$onzeCanvas" borderRadius="$4" flex={1} gap="$1" padding="$3">
-                  <Text color="$onzeMuted" fontSize={10} fontWeight="800">NO GRUPO</Text>
+                  <Text color="$onzeMuted" fontSize={10} fontWeight="800">GERADOS AQUI</Text>
                   <Text color="$onzeInk" fontSize={18} fontWeight="900">{status.testPlayers}</Text>
                 </YStack>
                 <YStack backgroundColor="$onzeCanvas" borderRadius="$4" flex={1} gap="$1" padding="$3">
@@ -188,7 +188,7 @@ export default function DevTestDataScreen() {
             <YStack gap="$1">
               <Text color="$onzeInk" fontSize={17} fontWeight="900">1. Gerar jogadores</Text>
               <Text color="$onzeMuted" fontSize={12} lineHeight={18}>
-                Ao gerar, todos os jogadores Teste XX anteriores deste grupo são removidos e substituídos por jogadores novos, com níveis variados e goleiros.
+                Gera jogadores Teste XX novos para este jogo, com níveis variados e goleiros. Os jogadores de outros jogos são preservados e não são reutilizados aqui.
               </Text>
             </YStack>
             <XStack flexWrap="wrap" gap="$2">

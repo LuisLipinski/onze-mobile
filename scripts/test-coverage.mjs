@@ -105,12 +105,32 @@ const groups = ['app', 'src/components', 'src/lib', 'src/theme'].map((directory)
   return { directory, files: paths.length, ...group.getCoverageSummary().toJSON() };
 });
 const revision = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+const jestResults = JSON.parse(readFileSync(join(output, 'component-test-results.json'), 'utf8'));
+const jestTestGroups = Object.fromEntries(
+  ['rendered', 'adapters'].map((kind) => {
+    const suites = jestResults.testResults.filter(
+      (suite) => suite.name.endsWith('-adapter.test.tsx') === (kind === 'adapters'),
+    );
+    const cases = suites.flatMap((suite) => suite.assertionResults);
+    return [
+      kind,
+      {
+        suites: suites.length,
+        total: cases.length,
+        passed: cases.filter((test) => test.status === 'passed').length,
+        failed: cases.filter((test) => test.status === 'failed').length,
+        skipped: cases.filter((test) => test.status === 'pending' || test.status === 'todo').length,
+      },
+    ];
+  }),
+);
 const metadata = {
   schemaVersion: 1,
   revision,
   testStatus: process.exitCode === 0 ? 'success' : 'failure',
   scope:
-    'Node unit tests and rendered React Native components; all production TS/TSX in app and src',
+    'Node units and React Native Jest tests (rendered components/screens and native adapter units); all production TS/TSX in app and src',
+  jestTestGroups,
   suites: {
     unit: {
       status: run.status === 0 ? 'success' : 'failure',
@@ -132,7 +152,14 @@ const summary = [
   '# Mobile: cobertura de codigo',
   '',
   `Testes: \`${metadata.testStatus}\`. Revisao: \`${revision}\`.`,
-  'Suites: unidade Node e componentes React Native renderizados. Inclui todo app/ e src/.',
+  'Suites: unidades Node, componentes/telas renderizados e unidades de adaptadores nativos em Jest. Inclui todo app/ e src/.',
+  '',
+  '| Grupo Jest | Suites | Casos | Aprovados | Falharam | Ignorados |',
+  '|---|---:|---:|---:|---:|---:|',
+  ...Object.entries(jestTestGroups).map(
+    ([name, counts]) =>
+      `| ${name} | ${counts.suites} | ${counts.total} | ${counts.passed} | ${counts.failed} | ${counts.skipped} |`,
+  ),
   '',
   '| Metrica | Cobertura | Cobertos / total |',
   '|---|---:|---:|',
